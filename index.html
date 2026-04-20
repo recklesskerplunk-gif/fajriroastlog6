@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coffee Roasting Log</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(229, 231, 235, 1);
+        }
+        @media print {
+            .no-print { display: none !important; }
+        }
+        .active-input-glow {
+            box-shadow: 0 0 15px rgba(194, 65, 12, 0.2);
+            border-color: #c2410c !important;
+        }
+        /* Style khusus untuk memastikan tabel rapi saat di PDF */
+        #pdf-content table {
+            width: 100%;
+            table-layout: fixed;
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-900 min-h-screen transition-all duration-500">
+
+    <div id="app" class="mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-orange-900 tracking-tight">Roasting Log Professional</h1>
+            <p class="text-stone-500">Pantau dan analisis profil penyangraian Anda secara presisi</p>
+        </header>
+
+        <!-- Halaman 1: Setup -->
+        <div id="page1" class="glass-card rounded-2xl p-6 shadow-xl max-w-3xl mx-auto border border-stone-200">
+            <h2 class="text-xl font-semibold mb-6 flex items-center">
+                <span class="w-8 h-8 bg-orange-100 text-orange-700 rounded-full flex items-center justify-center mr-2 text-sm font-bold">1</span>
+                Informasi Awal
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="space-y-1">
+                    <label class="text-sm font-medium text-stone-600">Nama Roaster</label>
+                    <input type="text" id="input-nama" placeholder="Masukkan nama" class="w-full p-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-sm font-medium text-stone-600">Mesin Roaster</label>
+                    <input type="text" id="input-mesin" placeholder="Model/Merk Mesin" class="w-full p-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none">
+                </div>
+                <div class="space-y-1 md:col-span-2">
+                    <label class="text-sm font-medium text-stone-600">Jenis Kopi (Origin/Varietas)</label>
+                    <input type="text" id="input-kopi" placeholder="Mis: Gayo Natural / Typica" class="w-full p-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-sm font-medium text-stone-600">Moisture Content (%)</label>
+                    <input type="number" step="0.1" id="input-moisture" placeholder="12.0" class="w-full p-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-sm font-medium text-stone-600">Density (g/L)</label>
+                    <input type="number" id="input-density" placeholder="700" class="w-full p-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none">
+                </div>
+            </div>
+            <button onclick="goToPage2()" class="w-full mt-8 bg-orange-700 hover:bg-orange-800 text-white font-bold py-3.5 rounded-xl transition-all shadow-lg active:scale-[0.98]">
+                Lanjut ke Monitoring
+            </button>
+        </div>
+
+        <!-- Halaman 2: Monitoring -->
+        <div id="page2" class="hidden space-y-6 max-w-3xl mx-auto">
+            <!-- Mini Stopwatch Sticky -->
+            <div class="glass-card rounded-2xl p-4 flex items-center justify-between shadow-lg sticky top-4 z-30 border border-orange-100">
+                <div>
+                    <span class="text-[10px] font-black text-stone-400 uppercase tracking-widest">Waktu Berjalan</span>
+                    <div id="display-time" class="text-3xl font-mono font-bold text-orange-700 leading-none">00:00</div>
+                </div>
+                <div class="flex gap-2">
+                    <button id="btn-start" onclick="toggleTimer()" class="p-3 bg-green-100 text-green-700 rounded-xl hover:bg-green-200 transition-all active:scale-90 shadow-sm" title="Mulai/Jeda">
+                        <svg id="icon-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                        <svg id="icon-pause" class="hidden" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+                    </button>
+                    <button onclick="stopTimer()" class="p-3 bg-red-100 text-red-700 rounded-xl hover:bg-red-200 transition-all active:scale-90 shadow-sm" title="Berhenti">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14"></rect></svg>
+                    </button>
+                    <button onclick="resetTimer()" class="p-3 bg-stone-100 text-stone-700 rounded-xl hover:bg-stone-200 transition-all active:scale-90 shadow-sm" title="Reset Ulang">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Active Input Box -->
+            <div id="dynamic-input-area" class="bg-orange-50 border-2 border-orange-200 rounded-2xl p-6 shadow-md transition-all">
+                <div class="flex flex-col items-center text-center md:text-left md:flex-row md:justify-between gap-6">
+                    <div class="flex flex-col items-center md:flex-row gap-4">
+                        <div class="w-14 h-14 bg-orange-600 text-white rounded-full flex items-center justify-center font-bold text-xl shadow-lg border-4 border-orange-100" id="active-min-label">0</div>
+                        <div>
+                            <h3 class="font-bold text-orange-900 text-lg leading-tight">Input Suhu Menit Ini</h3>
+                            <p class="text-xs text-orange-700 mt-1">Masukkan suhu (°C) pada menit yang aktif.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-col items-center gap-3 w-full md:w-auto">
+                        <input type="number" id="active-temp-input" placeholder="0" class="w-24 p-3 text-2xl font-black border-2 border-orange-300 rounded-xl outline-none focus:ring-4 focus:ring-orange-200 text-center active-input-glow bg-white" onkeypress="if(event.key === 'Enter') logActiveTemp()">
+                        <button onclick="logActiveTemp()" class="w-full md:w-auto bg-orange-600 hover:bg-orange-700 text-white font-black px-8 py-3 rounded-xl shadow-lg transition-all active:scale-95 uppercase tracking-wide text-sm">SIMPAN</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reference Table -->
+            <div class="glass-card rounded-2xl p-6 shadow-xl border border-stone-200">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-sm font-bold text-stone-500 uppercase tracking-widest text-[10px]">Riwayat Catatan Suhu</h3>
+                    <span class="text-[9px] bg-stone-100 px-2 py-1 rounded text-stone-400">Data ini masuk ke grafik</span>
+                </div>
+                <div class="grid grid-cols-4 sm:grid-cols-7 gap-2" id="temp-inputs-container"></div>
+
+                <hr class="my-6 border-stone-100">
+
+                <!-- Key Events -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="p-4 bg-yellow-50 rounded-2xl border border-yellow-200 shadow-sm">
+                        <label class="block text-[10px] font-black text-yellow-800 mb-2 uppercase tracking-wider">Turning Point (Opsional)</label>
+                        <div class="space-y-2">
+                            <div class="flex gap-1">
+                                <input type="number" id="tp-temp" placeholder="Temp" class="w-full p-2 border border-yellow-300 rounded-lg text-sm outline-none">
+                                <button onclick="captureTime('tp')" class="px-3 bg-yellow-500 text-white font-bold rounded-lg hover:bg-yellow-600 text-xs shadow">OK</button>
+                            </div>
+                            <input type="number" step="0.1" id="tp-min" placeholder="Menit" class="w-full p-2 border border-yellow-300 rounded-lg text-sm bg-white/50">
+                        </div>
+                    </div>
+                    <div class="p-4 bg-blue-50 rounded-2xl border border-blue-200 shadow-sm">
+                        <label class="block text-[10px] font-black text-blue-800 mb-2 uppercase tracking-wider">First Crack</label>
+                        <div class="space-y-2">
+                            <div class="flex gap-1">
+                                <input type="number" id="fc-temp" placeholder="Temp" class="w-full p-2 border border-blue-300 rounded-lg text-sm outline-none">
+                                <button onclick="captureTime('fc')" class="px-3 bg-blue-500 text-white font-bold rounded-lg hover:bg-blue-600 text-xs shadow">OK</button>
+                            </div>
+                            <input type="number" step="0.1" id="fc-min" placeholder="Menit" class="w-full p-2 border border-blue-300 rounded-lg text-sm bg-white/50">
+                        </div>
+                    </div>
+                    <div class="p-4 bg-red-50 rounded-2xl border border-red-200 shadow-sm">
+                        <label class="block text-[10px] font-black text-red-800 mb-2 uppercase tracking-wider">Drop Time</label>
+                        <div class="space-y-2">
+                            <div class="flex gap-1">
+                                <input type="number" id="drop-temp" placeholder="Temp" class="w-full p-2 border border-red-300 rounded-lg text-sm outline-none">
+                                <button onclick="captureTime('drop')" class="px-3 bg-red-500 text-white font-bold rounded-lg hover:bg-red-600 text-xs shadow">OK</button>
+                            </div>
+                            <input type="number" step="0.1" id="drop-min" placeholder="Menit" class="w-full p-2 border border-red-300 rounded-lg text-sm bg-white/50">
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="finishRoasting()" class="w-full mt-8 bg-stone-900 hover:bg-black text-white font-bold py-4 rounded-xl transition-all shadow-xl active:scale-[0.98]">
+                    Selesai Roasting & Analisis Grafik
+                </button>
+            </div>
+        </div>
+
+        <!-- Halaman 3: Hasil & Grafik -->
+        <div id="page3" class="hidden space-y-6 max-w-6xl mx-auto animate-in fade-in duration-700">
+            <div id="pdf-content" class="space-y-6 p-4 md:p-10 bg-white rounded-3xl shadow-sm border border-stone-200">
+                <div class="flex flex-col md:flex-row justify-between items-start border-b-2 border-stone-100 pb-6">
+                    <div>
+                        <h2 class="text-3xl font-black text-stone-800 tracking-tight">Laporan Penyangraian</h2>
+                        <p id="pdf-date" class="text-stone-400 text-sm font-semibold mt-1"></p>
+                    </div>
+                    <div class="text-right mt-4 md:mt-0">
+                        <span class="text-[10px] font-black uppercase tracking-[0.2em] text-orange-600 bg-orange-50 px-4 py-2 rounded-full border border-orange-100 shadow-sm">Roast Master Pro</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="p-6 bg-stone-50 rounded-2xl border border-stone-100 shadow-inner">
+                        <h4 class="text-[10px] font-black text-stone-400 mb-4 uppercase tracking-widest">Ringkasan Event</h4>
+                        <ul id="summary-1" class="text-sm space-y-3 font-medium text-stone-700"></ul>
+                    </div>
+                    <div class="p-6 bg-stone-50 rounded-2xl border border-stone-100 shadow-inner">
+                        <h4 class="text-[10px] font-black text-stone-400 mb-4 uppercase tracking-widest">Detail Kopi</h4>
+                        <ul id="summary-2" class="text-sm space-y-3 font-medium text-stone-700"></ul>
+                    </div>
+                </div>
+
+                <div class="bg-white border-2 border-stone-100 rounded-3xl p-6 md:p-8">
+                    <!-- Keterangan Warna (Legenda) -->
+                    <div class="flex flex-wrap justify-center gap-10 mb-6 text-[11px] font-black uppercase">
+                        <div class="flex items-center gap-3"><span class="w-4 h-4 rounded-full bg-green-500 border-2 border-white shadow-sm"></span> Charge</div>
+                        <div class="flex items-center gap-3"><span class="w-4 h-4 rounded-full bg-yellow-400 border-2 border-white shadow-sm"></span> TP</div>
+                        <div class="flex items-center gap-3"><span class="w-4 h-4 rounded-full bg-blue-500 border-2 border-white shadow-sm"></span> FC</div>
+                        <div class="flex items-center gap-3"><span class="w-4 h-4 rounded-full bg-red-500 border-2 border-white shadow-sm"></span> Drop</div>
+                    </div>
+
+                    <!-- Analisis Hasil -->
+                    <div class="bg-orange-50 border-2 border-orange-100 rounded-2xl p-6 mb-8 mx-auto max-w-2xl shadow-sm">
+                        <h4 class="text-[10px] font-black text-orange-800 mb-4 uppercase tracking-widest text-center border-b border-orange-200 pb-2">Hasil Analisis Penyangraian</h4>
+                        <div id="summary-3" class="grid grid-cols-1 md:grid-cols-3 gap-6 text-center text-xs font-bold text-stone-800"></div>
+                    </div>
+                    
+                    <!-- Area Grafik -->
+                    <div class="relative w-full h-[500px] mb-12">
+                        <canvas id="roastChart"></canvas>
+                    </div>
+
+                    <!-- Riwayat Catatan Suhu Tabel -->
+                    <div class="mt-8 border-t-2 border-stone-50 pt-8">
+                        <h4 class="text-[10px] font-black text-stone-400 mb-6 uppercase tracking-widest text-center">Tabel Riwayat Suhu (Kronologis)</h4>
+                        <div id="history-table-container" class="overflow-hidden rounded-xl border border-stone-200"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 no-print pb-12">
+                <button id="btn-save-pdf" onclick="saveAsPDF()" class="flex items-center justify-center gap-2 bg-stone-800 hover:bg-black text-white font-bold py-4.5 rounded-2xl transition-all shadow-xl active:scale-[0.98]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Download Laporan PDF
+                </button>
+                <button onclick="window.location.reload()" class="bg-stone-200 text-stone-700 font-bold py-4.5 rounded-2xl hover:bg-stone-300 transition-all shadow-md">
+                    Sesi Roasting Baru
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        Chart.register(ChartDataLabels);
+
+        let timerSeconds = 0;
+        let timerInterval = null;
+        let isRunning = false;
+        let currentChart = null;
+        let currentMinuteToLog = 0;
+
+        const container = document.getElementById('temp-inputs-container');
+        for (let i = 0; i <= 20; i++) {
+            const div = document.createElement('div');
+            div.className = 'flex flex-col items-center';
+            div.innerHTML = `
+                <span class="text-[8px] text-stone-400 font-black uppercase">Min ${i}</span>
+                <input type="number" id="temp-${i}" class="w-full p-1 text-center border border-stone-200 rounded-md text-xs outline-none focus:ring-1 focus:ring-orange-500" placeholder="-">
+            `;
+            container.appendChild(div);
+        }
+
+        function goToPage2() {
+            if(!document.getElementById('input-nama').value) {
+                alert("Mohon isi Nama Roaster."); return;
+            }
+            document.getElementById('page1').classList.add('hidden');
+            document.getElementById('page2').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleTimer() {
+            const iconPlay = document.getElementById('icon-play');
+            const iconPause = document.getElementById('icon-pause');
+            if (isRunning) {
+                clearInterval(timerInterval);
+                iconPlay.classList.remove('hidden');
+                iconPause.classList.add('hidden');
+            } else {
+                timerInterval = setInterval(() => { 
+                    timerSeconds++; 
+                    updateTimerDisplay(); 
+                    updateActiveMinute();
+                }, 1000);
+                iconPlay.classList.add('hidden');
+                iconPause.classList.remove('hidden');
+            }
+            isRunning = !isRunning;
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            document.getElementById('icon-play').classList.remove('hidden');
+            document.getElementById('icon-pause').classList.add('hidden');
+        }
+
+        function resetTimer() {
+            if(confirm("Apakah Anda yakin ingin mereset stopwatch dari nol?")) {
+                clearInterval(timerInterval);
+                timerSeconds = 0; 
+                isRunning = false; 
+                currentMinuteToLog = 0;
+                updateTimerDisplay();
+                updateActiveMinute();
+                document.getElementById('icon-play').classList.remove('hidden');
+                document.getElementById('icon-pause').classList.add('hidden');
+            }
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(timerSeconds / 60);
+            const secs = timerSeconds % 60;
+            document.getElementById('display-time').innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function updateActiveMinute() {
+            const currentMins = Math.floor(timerSeconds / 60);
+            if (currentMins !== currentMinuteToLog) {
+                currentMinuteToLog = currentMins;
+                document.getElementById('active-min-label').innerText = currentMinuteToLog;
+                const inputArea = document.getElementById('dynamic-input-area');
+                inputArea.classList.add('bg-orange-100');
+                setTimeout(() => inputArea.classList.remove('bg-orange-100'), 1000);
+                const activeInput = document.getElementById('active-temp-input');
+                const existingVal = document.getElementById(`temp-${currentMinuteToLog}`).value;
+                activeInput.value = existingVal || "";
+                activeInput.focus();
+            }
+        }
+
+        function logActiveTemp() {
+            const tempVal = document.getElementById('active-temp-input').value;
+            if (tempVal === "") return;
+            const historyInput = document.getElementById(`temp-${currentMinuteToLog}`);
+            historyInput.value = tempVal;
+            historyInput.classList.add('bg-green-100', 'border-green-400');
+            setTimeout(() => historyInput.classList.remove('bg-green-100', 'border-green-400'), 1000);
+            document.getElementById('active-temp-input').blur();
+        }
+
+        function captureTime(eventKey) {
+            const currentMins = (timerSeconds / 60).toFixed(1);
+            const inputField = document.getElementById(`${eventKey}-min`);
+            if (inputField) {
+                inputField.value = currentMins;
+                inputField.classList.add('bg-stone-200');
+                setTimeout(() => inputField.classList.remove('bg-stone-200'), 200);
+            }
+        }
+
+        function generateHistoryTable(events) {
+            let html = `
+                <table class="min-w-full border-collapse border border-stone-200 text-[10px]">
+                    <thead>
+                        <tr class="bg-stone-100">
+                            <th class="border border-stone-200 p-3 text-stone-600 font-black uppercase text-left w-24">Indikator</th>
+            `;
+
+            let combinedEntries = [];
+            for (let i = 0; i <= 20; i++) {
+                const val = document.getElementById(`temp-${i}`).value;
+                if (val !== "") {
+                    combinedEntries.push({ min: i, temp: val, label: `M${i}`, type: 'routine' });
+                }
+            }
+
+            if (!isNaN(events.tp.min) && !isNaN(events.tp.temp)) {
+                combinedEntries.push({ min: events.tp.min, temp: events.tp.temp, label: 'TP', type: 'tp' });
+            }
+            if (!isNaN(events.fc.min) && !isNaN(events.fc.temp)) {
+                combinedEntries.push({ min: events.fc.min, temp: events.fc.temp, label: 'FC', type: 'fc' });
+            }
+            if (!isNaN(events.drop.min) && !isNaN(events.drop.temp)) {
+                combinedEntries.push({ min: events.drop.min, temp: events.drop.temp, label: 'DROP', type: 'drop' });
+            }
+
+            combinedEntries.sort((a, b) => a.min - b.min);
+            
+            let finalEntries = [];
+            combinedEntries.forEach((entry, idx) => {
+                if (idx > 0 && entry.min === combinedEntries[idx-1].min) {
+                    if (entry.type !== 'routine') {
+                        finalEntries[finalEntries.length - 1] = entry;
+                    }
+                } else {
+                    finalEntries.push(entry);
+                }
+            });
+
+            finalEntries.forEach(entry => {
+                let cellClass = "border border-stone-200 p-2 text-stone-600 font-bold text-center";
+                if (entry.type === 'tp') cellClass += " bg-yellow-100 text-yellow-800";
+                if (entry.type === 'fc') cellClass += " bg-blue-100 text-blue-800";
+                if (entry.type === 'drop') cellClass += " bg-red-100 text-red-800";
+                
+                html += `<th class="${cellClass}">${entry.label}<br><span class="text-[8px] font-normal">${entry.min}'</span></th>`;
+            });
+
+            html += `
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="border border-stone-200 p-3 font-black text-stone-600 bg-stone-50">Suhu (°C)</td>
+            `;
+
+            finalEntries.forEach(entry => {
+                let cellClass = "border border-stone-200 p-2 text-center font-black text-stone-800";
+                if (entry.type === 'tp') cellClass += " bg-yellow-50";
+                if (entry.type === 'fc') cellClass += " bg-blue-50";
+                if (entry.type === 'drop') cellClass += " bg-red-50";
+                
+                html += `<td class="${cellClass}">${entry.temp}</td>`;
+            });
+
+            html += `
+                        </tr>
+                    </tbody>
+                </table>
+            `;
+            document.getElementById('history-table-container').innerHTML = html;
+        }
+
+        function finishRoasting() {
+            const curvePoints = [];
+            let lastInputMinute = 0;
+
+            for (let i = 0; i <= 20; i++) {
+                const val = parseFloat(document.getElementById(`temp-${i}`).value);
+                if (!isNaN(val)) {
+                    curvePoints.push({ x: i, y: val });
+                    lastInputMinute = i; 
+                }
+            }
+
+            const manualEvents = {
+                tp: { temp: parseFloat(document.getElementById('tp-temp').value), min: parseFloat(document.getElementById('tp-min').value) },
+                fc: { temp: parseFloat(document.getElementById('fc-temp').value), min: parseFloat(document.getElementById('fc-min').value) },
+                drop: { temp: parseFloat(document.getElementById('drop-temp').value), min: parseFloat(document.getElementById('drop-min').value) }
+            };
+
+            let finalTP = { ...manualEvents.tp };
+            if (isNaN(finalTP.temp) || isNaN(finalTP.min)) {
+                if (curvePoints.length > 1) {
+                    let minTempPoint = curvePoints[0];
+                    for (let i = 0; i < curvePoints.length - 1; i++) {
+                        if (curvePoints[i].y < minTempPoint.y) { minTempPoint = curvePoints[i]; }
+                        if (i > 0 && curvePoints[i].y > minTempPoint.y && curvePoints[i+1].y > curvePoints[i].y) { break; }
+                    }
+                    finalTP = { temp: minTempPoint.y, min: isNaN(minTempPoint.x) ? 0 : minTempPoint.x, auto: true };
+                }
+            }
+
+            if (!isNaN(manualEvents.drop.min) && !isNaN(manualEvents.drop.temp)) {
+                const exists = curvePoints.find(p => p.x === manualEvents.drop.min);
+                if (!exists) { curvePoints.push({ x: manualEvents.drop.min, y: manualEvents.drop.temp }); }
+                curvePoints.sort((a, b) => a.x - b.x);
+                if (manualEvents.drop.min > lastInputMinute) { lastInputMinute = Math.ceil(manualEvents.drop.min); }
+            }
+
+            const devTime = manualEvents.drop.min - manualEvents.fc.min;
+            const devRatio = (devTime / (manualEvents.drop.min || 1) * 100).toFixed(2);
+            
+            let avgRoR = 0;
+            if(curvePoints.length > 1) {
+                const startPoint = curvePoints[0];
+                const endPoint = curvePoints[curvePoints.length - 1];
+                avgRoR = ((endPoint.y - startPoint.y) / (endPoint.x - startPoint.x || 1)).toFixed(2);
+            }
+
+            document.getElementById('summary-1').innerHTML = `
+                <li class="flex justify-between border-b border-stone-100 pb-1"><span>Suhu Charge</span> <span class="text-stone-900 font-bold">${curvePoints[0]?.y || '-'} °C</span></li>
+                <li class="flex justify-between border-b border-stone-100 pb-1"><span>Turning Point</span> <span class="text-stone-900 font-bold">${finalTP.temp || '-'} °C (${finalTP.min || '-'}') ${finalTP.auto ? '<small class="text-orange-500 font-normal">(Auto)</small>' : ''}</span></li>
+                <li class="flex justify-between border-b border-stone-100 pb-1"><span>First Crack</span> <span class="text-stone-900 font-bold">${manualEvents.fc.temp || '-'} °C (${manualEvents.fc.min || '-'}')</span></li>
+                <li class="flex justify-between border-b border-stone-100 pb-1"><span>Drop Time</span> <span class="text-stone-900 font-bold">${manualEvents.drop.temp || '-'} °C (${manualEvents.drop.min || '-'}')</span></li>
+            `;
+            document.getElementById('summary-2').innerHTML = `
+                <li class="flex justify-between border-b border-stone-100 pb-1"><span>Roaster</span> <span class="text-stone-900 font-bold">${document.getElementById('input-nama').value}</span></li>
+                <li class="flex justify-between border-b border-stone-100 pb-1"><span>Mesin</span> <span class="text-stone-900 font-bold">${document.getElementById('input-mesin').value || '-'}</span></li>
+                <li class="flex justify-between border-b border-stone-100 pb-1"><span>Kopi</span> <span class="text-stone-900 font-bold text-right">${document.getElementById('input-kopi').value || '-'}</span></li>
+                <li class="flex justify-between border-b border-stone-100 pb-1"><span>Fisik</span> <span class="text-stone-900 font-bold">${document.getElementById('input-moisture').value || '-'}% / ${document.getElementById('input-density').value || '-'} g/L</span></li>
+            `;
+            document.getElementById('summary-3').innerHTML = `
+                <div class="flex flex-col gap-1"><span class="text-orange-800 text-[10px] uppercase font-black">Development Time</span><span class="text-lg">${isNaN(devTime) ? '-' : devTime.toFixed(2)} Min</span></div>
+                <div class="flex flex-col gap-1"><span class="text-orange-800 text-[10px] uppercase font-black">Development Ratio</span><span class="text-lg">${isNaN(devRatio) ? '-' : devRatio}%</span></div>
+                <div class="flex flex-col gap-1"><span class="text-orange-800 text-[10px] uppercase font-black">Average RoR</span><span class="text-lg">${avgRoR} °C/m</span></div>
+            `;
+            document.getElementById('pdf-date').innerText = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            
+            generateHistoryTable({ tp: finalTP, fc: manualEvents.fc, drop: manualEvents.drop });
+
+            const xMax = lastInputMinute + 2;
+            renderChart(curvePoints, finalTP, manualEvents.fc, manualEvents.drop, xMax);
+            document.getElementById('page2').classList.add('hidden');
+            document.getElementById('page3').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderChart(curveData, tp, fc, drop, xMax) {
+            const ctx = document.getElementById('roastChart').getContext('2d');
+            if (currentChart) currentChart.destroy();
+
+            const milestones = [];
+            if(curveData.length > 0 && curveData[0].x === 0) milestones.push({ x: 0, y: curveData[0].y, color: '#22c55e', label: 'CHARGE' });
+            if(!isNaN(tp.min)) milestones.push({ x: tp.min, y: tp.temp, color: '#facc15', label: 'TP' });
+            if(!isNaN(fc.min)) milestones.push({ x: fc.min, y: fc.temp, color: '#3b82f6', label: 'FC' });
+            if(!isNaN(drop.min)) milestones.push({ x: drop.min, y: drop.temp, color: '#ef4444', label: 'DROP' });
+
+            currentChart = new Chart(ctx, {
+                data: {
+                    datasets: [
+                        {
+                            type: 'scatter',
+                            label: 'Suhu Kopi',
+                            data: curveData,
+                            borderColor: '#c2410c',
+                            backgroundColor: 'rgba(194, 65, 12, 0.05)',
+                            borderWidth: 4,
+                            showLine: true,
+                            tension: 0.35,
+                            fill: true,
+                            pointRadius: 0,
+                            datalabels: { display: false }
+                        },
+                        {
+                            type: 'scatter',
+                            label: 'Milestones',
+                            data: milestones.map(m => ({ x: m.x, y: m.y })),
+                            pointBackgroundColor: milestones.map(m => m.color),
+                            pointBorderColor: '#fff',
+                            pointBorderWidth: 3,
+                            pointRadius: 10,
+                            datalabels: {
+                                display: true, align: 'top', offset: 12,
+                                formatter: (v, ctx) => milestones[ctx.dataIndex].label,
+                                color: (ctx) => milestones[ctx.dataIndex].color,
+                                font: { weight: '900', size: 10 },
+                                backgroundColor: 'rgba(255,255,255,0.98)',
+                                borderRadius: 6, padding: 5
+                            }
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false, animation: false,
+                    layout: { padding: { top: 60, right: 40, bottom: 20, left: 10 } },
+                    scales: {
+                        x: {
+                            type: 'linear', min: 0, max: xMax,
+                            title: { display: true, text: 'Waktu Penyangraian (Menit)', font: { weight: 'bold', size: 14 } },
+                            ticks: { stepSize: 1, font: { weight: '600' } },
+                            grid: { color: '#f5f5f5' }
+                        },
+                        y: {
+                            min: 80, max: 230,
+                            ticks: { stepSize: 10, font: { weight: '600' } },
+                            title: { display: true, text: 'Suhu Biji (°C)', font: { weight: 'bold', size: 14 } },
+                            grid: { color: '#f5f5f5' }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        async function saveAsPDF() {
+            const btn = document.getElementById('btn-save-pdf');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '⏳ Memproses PDF...';
+            btn.disabled = true;
+            
+            const element = document.getElementById('pdf-content');
+            
+            // Kunci lebar secara eksplisit agar html2canvas tidak bingung dengan responsive layout
+            const originalWidth = element.style.width;
+            element.style.width = '1120px'; // Ukuran standar yang pas untuk rasio A4 landscape
+            
+            try {
+                const canvas = await html2canvas(element, { 
+                    scale: 2, // Scale 2 cukup untuk kualitas cetak tanpa membuat file terlalu besar
+                    useCORS: true, 
+                    backgroundColor: '#ffffff',
+                    windowWidth: 1120 // Paksa window width saat capture
+                });
+                
+                const imgData = canvas.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+                
+                // Buat PDF Landscape A4
+                const pdf = new jsPDF({
+                    orientation: 'landscape',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+                
+                // Margin 10mm
+                const margin = 10;
+                const targetWidth = pdfWidth - (margin * 2);
+                const targetHeight = (canvas.height * targetWidth) / canvas.width;
+
+                // Jika hasil kalkulasi tinggi melebihi tinggi kertas, skala ulang berdasarkan tinggi
+                let finalWidth = targetWidth;
+                let finalHeight = targetHeight;
+                
+                if (targetHeight > (pdfHeight - (margin * 2))) {
+                    finalHeight = pdfHeight - (margin * 2);
+                    finalWidth = (canvas.width * finalHeight) / canvas.height;
+                }
+
+                // Letakkan di tengah halaman
+                const xOffset = (pdfWidth - finalWidth) / 2;
+                const yOffset = margin;
+
+                pdf.addImage(imgData, 'PNG', xOffset, yOffset, finalWidth, finalHeight, undefined, 'FAST');
+                
+                const kopiName = document.getElementById('input-kopi').value || 'RoastingLog';
+                pdf.save(`Report_${kopiName.replace(/\s+/g, '_')}.pdf`);
+            } catch (e) { 
+                console.error(e);
+                alert('Gagal membuat PDF. Coba gunakan browser yang berbeda.'); 
+            } finally {
+                element.style.width = originalWidth; // Kembalikan ke original
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
